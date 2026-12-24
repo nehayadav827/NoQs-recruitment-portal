@@ -2,10 +2,11 @@ import type { ApiError } from '../types/api';
 
 export function formatErrorMessage(err: unknown, fallback = 'Something went wrong'): string {
   if (typeof err === 'object' && err !== null) {
-    const apiErr = err as Partial<ApiError>;
+    const apiErr = err as Partial<ApiError> & { detail?: string };
     if (apiErr.errors && apiErr.errors.length > 0) {
       return apiErr.errors.map((e) => `${e.field}: ${e.message}`).join(', ');
     }
+    if (apiErr.detail) return apiErr.detail;
     if (apiErr.title) return apiErr.title;
     if (apiErr.message) return apiErr.message;
   }
@@ -45,4 +46,25 @@ export function formatJobType(type: string): string {
 export function isWithin24Hours(isoDate: string): boolean {
   const diff = new Date(isoDate).getTime() - Date.now();
   return diff < 24 * 3600_000;
+}
+
+export function sanitizePhoneInput(raw: string): string {
+  const cleaned = raw.replace(/[^0-9+()\-\s]/g, '');
+  let digitCount = 0;
+  let result = '';
+  for (const ch of cleaned) {
+    if (ch >= '0' && ch <= '9') {
+      if (digitCount >= 15) continue;
+      digitCount += 1;
+    }
+    result += ch;
+  }
+  return result.slice(0, 16);
+}
+
+export function isValidPhone(raw: string): boolean {
+  const trimmed = raw.trim();
+  if (!/^[0-9+()\-\s]+$/.test(trimmed)) return false;
+  const digits = trimmed.replace(/\D/g, '');
+  return digits.length >= 10 && digits.length <= 15;
 }
