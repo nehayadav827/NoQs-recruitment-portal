@@ -62,7 +62,7 @@ export default function Apply() {
     setFormError('');
 
     if (!isValidPhone(phone)) {
-      setFormError('Enter a valid phone number (10 to 15 digits).');
+      setFormError('Enter a valid 10-digit phone number (or include country code like +91).');
       return;
     }
     if (!resume) {
@@ -138,7 +138,7 @@ export default function Apply() {
                 className="input"
                 value={phone}
                 onChange={(e) => setPhone(sanitizePhoneInput(e.target.value))}
-                placeholder="+91 98765 43210"
+                placeholder="9876543210"
                 required
               />
             </div>

@@ -27,7 +27,7 @@ export default function CandidateProfile() {
     setMessage('');
 
     if (phone.trim() && !isValidPhone(phone)) {
-      setError('Enter a valid phone number (10 to 15 digits).');
+      setError('Enter a valid 10-digit phone number (or include country code like +91).');
       return;
     }
 
@@ -84,7 +84,7 @@ export default function CandidateProfile() {
               className="input"
               value={phone}
               onChange={(e) => setPhone(sanitizePhoneInput(e.target.value))}
-              placeholder="+91 98765 43210"
+              placeholder="9876543210"
             />
           </div>
           <div className="field">

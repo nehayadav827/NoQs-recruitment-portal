@@ -50,11 +50,16 @@ export function isWithin24Hours(isoDate: string): boolean {
 
 export function sanitizePhoneInput(raw: string): string {
   const cleaned = raw.replace(/[^0-9+()\-\s]/g, '');
+  const trimmed = cleaned.trimStart();
+  const hasPlus = trimmed.startsWith('+');
+  const isIndiaCode = trimmed.startsWith('+91');
+  const maxDigits = isIndiaCode ? 12 : hasPlus ? 13 : 10;
   let digitCount = 0;
   let result = '';
   for (const ch of cleaned) {
+    if (ch === '+' && result.length > 0) continue;
     if (ch >= '0' && ch <= '9') {
-      if (digitCount >= 15) continue;
+      if (digitCount >= maxDigits) continue;
       digitCount += 1;
     }
     result += ch;
@@ -66,5 +71,11 @@ export function isValidPhone(raw: string): boolean {
   const trimmed = raw.trim();
   if (!/^[0-9+()\-\s]+$/.test(trimmed)) return false;
   const digits = trimmed.replace(/\D/g, '');
-  return digits.length >= 10 && digits.length <= 15;
+  if (trimmed.startsWith('+91')) {
+    return digits.length === 12;
+  }
+  if (trimmed.startsWith('+')) {
+    return digits.length >= 11 && digits.length <= 13;
+  }
+  return digits.length === 10;
 }
