@@ -1,7 +1,7 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { useAuth } from '../../auth/AuthContext';
 import AppShell from '../../components/AppShell';
-import { formatErrorMessage } from '../../components/format';
+import { formatErrorMessage, isValidPhone, sanitizePhoneInput } from '../../components/format';
 
 export default function CandidateProfile() {
   const { user, updateProfile } = useAuth();
@@ -13,13 +13,32 @@ export default function CandidateProfile() {
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
 
+  useEffect(() => {
+    if (!user) return;
+    setName(user.name ?? '');
+    setPhone(user.profile?.phone ?? '');
+    setLinkedinUrl(user.profile?.linkedinUrl ?? '');
+    setPortfolioUrl(user.profile?.portfolioUrl ?? '');
+  }, [user]);
+
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     setError('');
     setMessage('');
+
+    if (phone.trim() && !isValidPhone(phone)) {
+      setError('Enter a valid 10-digit phone number (or include country code like +91).');
+      return;
+    }
+
     setSaving(true);
     try {
-      await updateProfile({ name, phone, linkedinUrl, portfolioUrl });
+      await updateProfile({
+        name: name.trim(),
+        phone: phone.trim(),
+        linkedinUrl: linkedinUrl.trim(),
+        portfolioUrl: portfolioUrl.trim(),
+      });
       setMessage('Profile updated.');
     } catch (err) {
       setError(formatErrorMessage(err));
@@ -60,15 +79,19 @@ export default function CandidateProfile() {
             <label htmlFor="prof-phone">Phone</label>
             <input
               id="prof-phone"
+              type="tel"
+              maxLength={16}
               className="input"
               value={phone}
-              onChange={(e) => setPhone(e.target.value)}
+              onChange={(e) => setPhone(sanitizePhoneInput(e.target.value))}
+              placeholder="9876543210"
             />
           </div>
           <div className="field">
             <label htmlFor="prof-linkedin">LinkedIn URL</label>
             <input
               id="prof-linkedin"
+              type="url"
               className="input"
               value={linkedinUrl}
               onChange={(e) => setLinkedinUrl(e.target.value)}
@@ -78,6 +101,7 @@ export default function CandidateProfile() {
             <label htmlFor="prof-portfolio">GitHub / Portfolio URL</label>
             <input
               id="prof-portfolio"
+              type="url"
               className="input"
               value={portfolioUrl}
               onChange={(e) => setPortfolioUrl(e.target.value)}

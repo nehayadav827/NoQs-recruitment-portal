@@ -1,4 +1,4 @@
-import { useState, type ChangeEvent, type FormEvent } from 'react';
+import { useEffect, useState, type ChangeEvent, type FormEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { submitApplication } from '../../api/applications';
@@ -6,7 +6,7 @@ import { getJob } from '../../api/jobs';
 import { useAuth } from '../../auth/AuthContext';
 import AppShell from '../../components/AppShell';
 import StateBox from '../../components/StateBox';
-import { formatErrorMessage } from '../../components/format';
+import { formatErrorMessage, isValidPhone, sanitizePhoneInput } from '../../components/format';
 
 const MAX_RESUME_BYTES = 5 * 1024 * 1024;
 const ALLOWED_EXT = /\.(pdf|docx)$/i;
@@ -30,6 +30,12 @@ export default function Apply() {
   const [consent, setConsent] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState('');
+
+  useEffect(() => {
+    if (user?.profile?.phone && !phone) setPhone(user.profile.phone);
+    if (user?.profile?.linkedinUrl && !linkedinUrl) setLinkedinUrl(user.profile.linkedinUrl);
+    if (user?.profile?.portfolioUrl && !portfolioUrl) setPortfolioUrl(user.profile.portfolioUrl);
+  }, [user]);
 
   const handleFileChange = (e: ChangeEvent<HTMLInputElement>) => {
     setFormError('');
@@ -55,6 +61,10 @@ export default function Apply() {
     e.preventDefault();
     setFormError('');
 
+    if (!isValidPhone(phone)) {
+      setFormError('Enter a valid 10-digit phone number (or include country code like +91).');
+      return;
+    }
     if (!resume) {
       setFormError('Please attach your resume (PDF or DOCX, max 5 MB).');
       return;
@@ -123,10 +133,12 @@ export default function Apply() {
               <label htmlFor="apply-phone">Phone Number *</label>
               <input
                 id="apply-phone"
+                type="tel"
+                maxLength={16}
                 className="input"
                 value={phone}
-                onChange={(e) => setPhone(e.target.value)}
-                placeholder="+91 98765 43210"
+                onChange={(e) => setPhone(sanitizePhoneInput(e.target.value))}
+                placeholder="9876543210"
                 required
               />
             </div>

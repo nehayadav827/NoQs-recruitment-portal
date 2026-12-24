@@ -27,7 +27,8 @@ export default function ApplicationDetail() {
   });
 
   const canBook = app?.status === 'SHORTLISTED';
-  const canWithdraw = app && !['WITHDRAWN', 'REJECTED', 'SELECTED'].includes(app.status);
+  const canWithdraw =
+    app && ['APPLIED', 'UNDER_REVIEW', 'SHORTLISTED', 'INTERVIEW_COMPLETED'].includes(app.status);
 
   return (
     <AppShell showSidebar>

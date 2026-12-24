@@ -180,34 +180,50 @@ export default function HrCandidateDetail() {
               )}
 
               <div className="row">
-                <button
-                  type="button"
-                  className="btn btn--primary btn--sm"
-                  disabled={statusMutation.isPending}
-                  onClick={() => statusMutation.mutate('SHORTLISTED')}
-                >
-                  Shortlist
-                </button>
-                <button
-                  type="button"
-                  className="btn btn--secondary btn--sm"
-                  disabled={statusMutation.isPending}
-                  onClick={() => statusMutation.mutate('SELECTED')}
-                >
-                  Mark Selected
-                </button>
-                <button
-                  type="button"
-                  className="btn btn--danger btn--sm"
-                  disabled={statusMutation.isPending}
-                  onClick={() => {
-                    if (window.confirm(`Reject ${app.candidate.name}'s application?`)) {
-                      statusMutation.mutate('REJECTED');
-                    }
-                  }}
-                >
-                  Reject
-                </button>
+                {['APPLIED', 'UNDER_REVIEW', 'INTERVIEW_COMPLETED'].includes(app.status) && (
+                  <button
+                    type="button"
+                    className="btn btn--primary btn--sm"
+                    disabled={statusMutation.isPending}
+                    onClick={() => statusMutation.mutate('SHORTLISTED')}
+                  >
+                    Shortlist
+                  </button>
+                )}
+                {app.status === 'INTERVIEW_COMPLETED' && (
+                  <button
+                    type="button"
+                    className="btn btn--secondary btn--sm"
+                    disabled={statusMutation.isPending}
+                    onClick={() => statusMutation.mutate('SELECTED')}
+                  >
+                    Mark Selected
+                  </button>
+                )}
+                {app.status === 'REJECTED' && (
+                  <button
+                    type="button"
+                    className="btn btn--secondary btn--sm"
+                    disabled={statusMutation.isPending}
+                    onClick={() => statusMutation.mutate('UNDER_REVIEW')}
+                  >
+                    Reopen (Under Review)
+                  </button>
+                )}
+                {['APPLIED', 'UNDER_REVIEW', 'SHORTLISTED', 'INTERVIEW_COMPLETED'].includes(app.status) && (
+                  <button
+                    type="button"
+                    className="btn btn--danger btn--sm"
+                    disabled={statusMutation.isPending}
+                    onClick={() => {
+                      if (window.confirm(`Reject ${app.candidate.name}'s application?`)) {
+                        statusMutation.mutate('REJECTED');
+                      }
+                    }}
+                  >
+                    Reject
+                  </button>
+                )}
               </div>
             </div>
 

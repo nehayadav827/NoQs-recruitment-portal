@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../../auth/AuthContext';
 import AppShell from '../../components/AppShell';
@@ -12,6 +12,13 @@ export default function Settings() {
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
+
+  useEffect(() => {
+    if (!user) return;
+    setName(user.name ?? '');
+    setDesignation(user.profile?.designation ?? '');
+    setExpertise((user.profile?.expertise ?? []).join(', '));
+  }, [user]);
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();

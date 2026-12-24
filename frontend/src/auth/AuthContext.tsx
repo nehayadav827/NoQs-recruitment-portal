@@ -56,6 +56,14 @@ function readStoredMockAuth(): StoredAuth | null {
   }
 }
 
+async function resolveFullUser(accessToken: string, fallback: AuthUser): Promise<AuthUser> {
+  try {
+    return await authApi.getMe(accessToken);
+  } catch {
+    return fallback;
+  }
+}
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   const initial = useMemo(() => readStoredMockAuth(), []);
   const [token, setToken] = useState<string | null>(initial?.accessToken ?? null);
@@ -73,8 +81,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     registerTokenRefresher(async () => {
       try {
         const refreshed = await authApi.refresh();
+        const fullUser = await resolveFullUser(refreshed.accessToken, refreshed.user);
         setToken(refreshed.accessToken);
-        setUser(refreshed.user);
+        setUser(fullUser);
         return refreshed.accessToken;
       } catch {
         setToken(null);
@@ -117,10 +126,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     authApi
       .refresh()
-      .then((res) => {
+      .then(async (res) => {
+        if (!active) return;
+        const fullUser = await resolveFullUser(res.accessToken, res.user);
         if (!active) return;
         setToken(res.accessToken);
-        setUser(res.user);
+        setUser(fullUser);
       })
       .catch(() => {
         if (!active) return;
@@ -138,15 +149,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const login = useCallback(async (payload: LoginRequest) => {
     const res = await authApi.login(payload);
+    const fullUser = USE_MOCKS ? res.user : await resolveFullUser(res.accessToken, res.user);
     if (USE_MOCKS) {
       localStorage.setItem(
         AUTH_STORAGE_KEY,
-        JSON.stringify({ accessToken: res.accessToken, user: res.user }),
+        JSON.stringify({ accessToken: res.accessToken, user: fullUser }),
       );
     }
     setToken(res.accessToken);
-    setUser(res.user);
-    return res.user;
+    setUser(fullUser);
+    return fullUser;
   }, []);
 
   const register = useCallback(async (payload: RegisterRequest) => {
