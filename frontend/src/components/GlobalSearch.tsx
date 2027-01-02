@@ -79,6 +79,7 @@ export default function GlobalSearch() {
     queryFn: () => listInterviews(token!, { size: 50 }),
     enabled: shouldFetch && Boolean(token && role),
     staleTime: 30_000,
+    retry: false,
   });
 
   const interviewersQuery = useQuery({
@@ -229,6 +230,15 @@ export default function GlobalSearch() {
     navigate(item.to);
   };
 
+  const openAssistant = () => {
+    setOpen(false);
+    window.dispatchEvent(
+      new CustomEvent('hf-open-chatbot', {
+        detail: { prompt: query.trim() },
+      }),
+    );
+  };
+
   return (
     <div className="top-search" ref={wrapRef}>
       <div className="top-search__box">
@@ -276,6 +286,16 @@ export default function GlobalSearch() {
           <kbd className="top-search__kbd" aria-hidden="true">
             Ctrl K
           </kbd>
+        )}
+        {isAuthenticated && (
+          <button
+            type="button"
+            className="top-search__ai-btn"
+            onClick={openAssistant}
+            title="Ask the AI assistant"
+          >
+            ✦ Ask AI
+          </button>
         )}
       </div>
 

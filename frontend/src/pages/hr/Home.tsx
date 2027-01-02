@@ -107,7 +107,7 @@ export default function HrHome() {
                   <th>Applied</th>
                   <th>AI Score</th>
                   <th>Status</th>
-                  <th></th>
+                  <th>Actions</th>
                 </tr>
               </thead>
               <tbody>

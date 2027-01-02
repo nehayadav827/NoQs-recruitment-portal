@@ -2,9 +2,14 @@ import type { ApiError } from '../types/api';
 
 export function formatErrorMessage(err: unknown, fallback = 'Something went wrong'): string {
   if (typeof err === 'object' && err !== null) {
-    const apiErr = err as Partial<ApiError> & { detail?: string };
-    if (apiErr.errors && apiErr.errors.length > 0) {
-      return apiErr.errors.map((e) => `${e.field}: ${e.message}`).join(', ');
+    const apiErr = err as Partial<ApiError> & {
+      detail?: string;
+      details?: { field: string; message: string }[];
+    };
+    const fieldErrors =
+      apiErr.errors && apiErr.errors.length > 0 ? apiErr.errors : apiErr.details;
+    if (fieldErrors && fieldErrors.length > 0) {
+      return fieldErrors.map((e) => `${e.field}: ${e.message}`).join(', ');
     }
     if (apiErr.detail) return apiErr.detail;
     if (apiErr.title) return apiErr.title;

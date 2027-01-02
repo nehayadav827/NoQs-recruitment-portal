@@ -7,14 +7,23 @@ import StateBox from '../../components/StateBox';
 import StatusBadge from '../../components/StatusBadge';
 import { formatDate, formatErrorMessage, formatTime } from '../../components/format';
 
+function getLocalDateString(date = new Date()): string {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
 function defaultTomorrowDate(): string {
-  const d = new Date(Date.now() + 24 * 3600_000);
-  return d.toISOString().slice(0, 10);
+  const d = new Date();
+  d.setDate(d.getDate() + 1);
+  return getLocalDateString(d);
 }
 
 export default function InterviewerAvailability() {
   const { token } = useAuth();
   const queryClient = useQueryClient();
+  const today = getLocalDateString();
 
   const [date, setDate] = useState(defaultTomorrowDate);
   const [fromTime, setFromTime] = useState('10:00');
@@ -56,10 +65,32 @@ export default function InterviewerAvailability() {
     e.preventDefault();
     setFormError('');
     setFormSuccess('');
-    if (fromTime >= toTime) {
+
+    if (!date || date < today) {
+      setFormError('Please select today or a future date.');
+      return;
+    }
+
+    const startDate = new Date(`${date}T${fromTime}:00`);
+    const endDate = new Date(`${date}T${toTime}:00`);
+    if (Number.isNaN(startDate.getTime()) || Number.isNaN(endDate.getTime())) {
+      setFormError('Please enter a valid date and time.');
+      return;
+    }
+    if (startDate.getTime() <= Date.now()) {
+      setFormError('Start date and time cannot be in the past.');
+      return;
+    }
+    if (endDate.getTime() <= startDate.getTime()) {
       setFormError('End time must be after start time.');
       return;
     }
+    const windowMinutes = (endDate.getTime() - startDate.getTime()) / 60_000;
+    if (windowMinutes < durationMinutes) {
+      setFormError(`Selected time window must be at least ${durationMinutes} minutes.`);
+      return;
+    }
+
     createMutation.mutate();
   };
 
@@ -76,8 +107,8 @@ export default function InterviewerAvailability() {
 
       <form className="card stack" onSubmit={handleSubmit}>
         <h2>Create Interview Slots</h2>
-        {formError && <div className="alert alert--error">{formError}</div>}
-        {formSuccess && <div className="alert alert--success">{formSuccess}</div>}
+        {formError && <div className="alert alert--error" role="alert">{formError}</div>}
+        {formSuccess && <div className="alert alert--success" role="status">{formSuccess}</div>}
 
         <div className="form-grid">
           <div className="field">
@@ -85,6 +116,7 @@ export default function InterviewerAvailability() {
             <input
               id="slot-date"
               type="date"
+              min={today}
               className="input"
               value={date}
               onChange={(e) => setDate(e.target.value)}

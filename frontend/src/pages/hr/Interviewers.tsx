@@ -24,6 +24,8 @@ export default function HrInterviewers() {
   const [expertise, setExpertise] = useState('');
   const [formError, setFormError] = useState('');
   const [banner, setBanner] = useState('');
+  const [inviteLink, setInviteLink] = useState('');
+  const [copiedLink, setCopiedLink] = useState(false);
 
   const { data, isLoading, isError, error, refetch } = useQuery({
     queryKey: ['hr-interviewers'],
@@ -45,13 +47,22 @@ export default function HrInterviewers() {
         },
         token!,
       ),
-    onSuccess: () => {
+    onSuccess: (created) => {
       queryClient.invalidateQueries({ queryKey: ['hr-interviewers'] });
       setShowInvite(false);
       setName('');
       setEmail('');
       setDesignation('');
       setExpertise('');
+      setFormError('');
+      setCopiedLink(false);
+      if (created.inviteLink) {
+        setInviteLink(created.inviteLink);
+        setBanner(`Interviewer invited. Share the setup link below with ${created.email}.`);
+      } else {
+        setInviteLink('');
+        setBanner('Interviewer invite sent.');
+      }
     },
     onError: (err) => setFormError(formatErrorMessage(err)),
   });
@@ -68,9 +79,28 @@ export default function HrInterviewers() {
 
   const resendMutation = useMutation({
     mutationFn: (id: string) => resendInterviewerInvite(id, token!),
-    onSuccess: () => setBanner('Invite email resent.'),
+    onSuccess: (res) => {
+      setFormError('');
+      setCopiedLink(false);
+      if (res && res.inviteLink) {
+        setInviteLink(res.inviteLink);
+        setBanner('Invite link regenerated. Share the setup link below.');
+      } else {
+        setBanner('Invite email resent.');
+      }
+    },
     onError: (err) => setFormError(formatErrorMessage(err)),
   });
+
+  const handleCopyInvite = async () => {
+    if (!inviteLink) return;
+    try {
+      await navigator.clipboard.writeText(inviteLink);
+      setCopiedLink(true);
+    } catch {
+      setCopiedLink(false);
+    }
+  };
 
   const handleInvite = (e: FormEvent) => {
     e.preventDefault();
@@ -93,6 +123,30 @@ export default function HrInterviewers() {
       </div>
 
       {banner && <div className="alert alert--success">{banner}</div>}
+
+      {inviteLink && (
+        <div className="card stack">
+          <div className="row-between">
+            <strong>Setup Link</strong>
+            <div className="row">
+              <button type="button" className="btn btn--secondary btn--sm" onClick={handleCopyInvite}>
+                {copiedLink ? 'Copied' : 'Copy link'}
+              </button>
+              <button
+                type="button"
+                className="btn btn--secondary btn--sm"
+                onClick={() => {
+                  setInviteLink('');
+                  setCopiedLink(false);
+                }}
+              >
+                Dismiss
+              </button>
+            </div>
+          </div>
+          <input className="input" type="text" readOnly value={inviteLink} onFocus={(e) => e.currentTarget.select()} />
+        </div>
+      )}
 
       {showInvite && (
         <form className="card stack" onSubmit={handleInvite}>

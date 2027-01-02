@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { roleHomePath, roleLabel, useAuth } from '../auth/AuthContext';
 import { USE_MOCKS } from '../api/client';
@@ -52,23 +52,11 @@ const SIDEBAR_ITEMS: Record<Role, NavItem[]> = {
   ],
 };
 
-const QUICK_TOP_LINKS: Record<Role, NavItem[]> = {
-  CAN: [
-    { to: '/jobs', label: 'Jobs', icon: 'briefcase' },
-    { to: '/candidate/calendar', label: 'Calendar', icon: 'calendar' },
-    { to: '/candidate/interviews', label: 'Interviews', icon: 'video' },
-  ],
-  HR: [
-    { to: '/hr/applications', label: 'Applications', icon: 'file' },
-    { to: '/hr/calendar', label: 'Calendar', icon: 'calendar' },
-    { to: '/hr/analytics', label: 'Analytics', icon: 'chart' },
-  ],
-  INT: [
-    { to: '/interviewer/candidates', label: 'Candidates', icon: 'users' },
-    { to: '/interviewer/availability', label: 'Availability', icon: 'clock' },
-    { to: '/interviewer/calendar', label: 'Calendar', icon: 'calendar' },
-  ],
-};
+function accountPath(role: Role): string {
+  if (role === 'HR') return '/hr/settings';
+  if (role === 'INT') return '/interviewer/settings';
+  return '/candidate/profile';
+}
 
 function NavIcon({ name }: { name: IconName }) {
   const props = {
@@ -161,12 +149,14 @@ function NavIcon({ name }: { name: IconName }) {
 }
 
 function getInitials(name: string): string {
-  return name
-    .trim()
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((p) => p[0]?.toUpperCase() ?? '')
-    .join('') || 'U';
+  return (
+    name
+      .trim()
+      .split(/\s+/)
+      .slice(0, 2)
+      .map((p) => p[0]?.toUpperCase() ?? '')
+      .join('') || 'U'
+  );
 }
 
 interface AppShellProps {
@@ -178,6 +168,7 @@ export default function AppShell({ children, showSidebar = false }: AppShellProp
   const { user, isAuthenticated, logout } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
+  const accountRef = useRef<HTMLDivElement | null>(null);
 
   const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(() => {
     try {
@@ -187,17 +178,29 @@ export default function AppShell({ children, showSidebar = false }: AppShellProp
     }
   });
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [boxedLayout, setBoxedLayout] = useState<boolean>(() => {
-    try {
-      return localStorage.getItem('hf_layout_boxed') === 'true';
-    } catch {
-      return false;
-    }
-  });
+  const [accountOpen, setAccountOpen] = useState(false);
 
   useEffect(() => {
     setMobileMenuOpen(false);
+    setAccountOpen(false);
   }, [location.pathname]);
+
+  useEffect(() => {
+    const onOutside = (e: MouseEvent) => {
+      if (accountRef.current && !accountRef.current.contains(e.target as Node)) {
+        setAccountOpen(false);
+      }
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setAccountOpen(false);
+    };
+    document.addEventListener('mousedown', onOutside);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', onOutside);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, []);
 
   const toggleSidebar = () => {
     if (window.innerWidth <= 920) {
@@ -209,37 +212,25 @@ export default function AppShell({ children, showSidebar = false }: AppShellProp
       try {
         localStorage.setItem('hf_sidebar_collapsed', String(next));
       } catch {
-        // ignore storage errors
-      }
-      return next;
-    });
-  };
-
-  const toggleLayoutWidth = () => {
-    setBoxedLayout((prev) => {
-      const next = !prev;
-      try {
-        localStorage.setItem('hf_layout_boxed', String(next));
-      } catch {
-        // ignore storage errors
+        return next;
       }
       return next;
     });
   };
 
   const handleLogout = async () => {
+    setAccountOpen(false);
     await logout();
     navigate('/login');
   };
 
   const navItems = user ? SIDEBAR_ITEMS[user.role] : [];
-  const topQuickLinks = user ? QUICK_TOP_LINKS[user.role] : [];
   const hasSidebar = Boolean(showSidebar && user);
 
   return (
-    <div className={`app-frame${boxedLayout ? ' is-boxed' : ''}`}>
+    <div className="app-frame">
       <header className="topbar">
-        <div className="topbar__inner">
+        <div className="topbar__inner topbar__inner--enhanced">
           <div className="topbar__left">
             {hasSidebar && (
               <button
@@ -254,12 +245,47 @@ export default function AppShell({ children, showSidebar = false }: AppShellProp
                 <span />
               </button>
             )}
+
+            <div className="topbar__nav-controls" aria-label="Browser navigation">
+              <button
+                type="button"
+                className="nav-ctrl-btn"
+                onClick={() => navigate(-1)}
+                title="Go back"
+                aria-label="Go back"
+              >
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M19 12H5M12 19l-7-7 7-7" />
+                </svg>
+              </button>
+              <button
+                type="button"
+                className="nav-ctrl-btn"
+                onClick={() => navigate(1)}
+                title="Go forward"
+                aria-label="Go forward"
+              >
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M5 12h14M12 5l7 7-7 7" />
+                </svg>
+              </button>
+              <button
+                type="button"
+                className="nav-ctrl-btn"
+                onClick={() => window.location.reload()}
+                title="Refresh this screen"
+                aria-label="Refresh this screen"
+              >
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M21 12a9 9 0 1 1-2.64-6.36" />
+                  <path d="M21 3v6h-6" />
+                </svg>
+              </button>
+            </div>
+
             <Link to={user ? roleHomePath(user.role) : '/jobs'} className="brand">
               <img src="/noqs-logo.jpg" alt="NoQs Digital" className="brand__logo" />
-              <div className="brand__copy">
-                <span className="brand__name">NoQs HireFlow</span>
-                <span className="brand__tag">AI Recruitment Suite</span>
-              </div>
+              <span className="brand__name">NoQs HireFlow</span>
             </Link>
             {USE_MOCKS && <span className="env-pill">Demo Mode</span>}
           </div>
@@ -268,49 +294,60 @@ export default function AppShell({ children, showSidebar = false }: AppShellProp
             <GlobalSearch />
           </div>
 
-          <nav className="topbar__nav" aria-label="Main navigation">
+          <nav className="topbar__nav" aria-label="Account navigation">
             {isAuthenticated && user ? (
-              <>
-                <div className="topbar__pills">
-                  {topQuickLinks.map((item) => (
-                    <NavLink
-                      key={item.to}
-                      to={item.to}
-                      className={({ isActive }) => `top-pill ${isActive ? 'is-active' : ''}`}
-                    >
-                      <NavIcon name={item.icon} />
-                      <span>{item.label}</span>
-                    </NavLink>
-                  ))}
-                </div>
-
+              <div className="account-menu" ref={accountRef}>
                 <button
                   type="button"
-                  className="topbar-tool-btn"
-                  onClick={toggleLayoutWidth}
-                  title={boxedLayout ? 'Switch to full-width layout' : 'Switch to centered layout'}
+                  className="account-avatar-btn"
+                  onClick={() => setAccountOpen((prev) => !prev)}
+                  aria-expanded={accountOpen}
+                  aria-haspopup="menu"
+                  title={`${user.name} (${roleLabel(user.role)})`}
                 >
-                  {boxedLayout ? 'Full Width' : 'Compact'}
+                  {getInitials(user.name)}
                 </button>
 
-                <div className="user-pill">
-                  <span className="user-avatar" aria-hidden="true">
-                    {getInitials(user.name)}
-                  </span>
-                  <div className="user-pill__meta">
-                    <span className="user-pill__name">{user.name}</span>
-                    <span className="user-pill__role">{roleLabel(user.role)}</span>
+                {accountOpen && (
+                  <div className="account-dropdown" role="menu">
+                    <div className="account-dropdown__head">
+                      <span className="account-dropdown__avatar" aria-hidden="true">
+                        {getInitials(user.name)}
+                      </span>
+                      <div className="account-dropdown__meta">
+                        <strong>{user.name}</strong>
+                        <span>{user.email || roleLabel(user.role)}</span>
+                        <span className="account-dropdown__role">{roleLabel(user.role)}</span>
+                      </div>
+                    </div>
+
+                    <div className="account-dropdown__actions">
+                      <Link
+                        to={accountPath(user.role)}
+                        className="account-dropdown__item"
+                        role="menuitem"
+                        onClick={() => setAccountOpen(false)}
+                      >
+                        <NavIcon name="user" />
+                        <span>My account</span>
+                      </Link>
+                      <button
+                        type="button"
+                        className="account-dropdown__item account-dropdown__item--danger"
+                        role="menuitem"
+                        onClick={handleLogout}
+                      >
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                          <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+                          <polyline points="16 17 21 12 16 7" />
+                          <line x1="21" y1="12" x2="9" y2="12" />
+                        </svg>
+                        <span>Sign out</span>
+                      </button>
+                    </div>
                   </div>
-                </div>
-
-                <button
-                  type="button"
-                  className="btn btn--topbar-signout btn--sm"
-                  onClick={handleLogout}
-                >
-                  Sign out
-                </button>
-              </>
+                )}
+              </div>
             ) : (
               <>
                 <NavLink
@@ -337,8 +374,8 @@ export default function AppShell({ children, showSidebar = false }: AppShellProp
       <div
         className={
           hasSidebar
-            ? `workspace-layout${sidebarCollapsed ? ' is-collapsed' : ''}${boxedLayout ? ' is-boxed' : ''}`
-            : `page-container${boxedLayout ? ' is-boxed' : ''}`
+            ? `workspace-layout${sidebarCollapsed ? ' is-collapsed' : ''}`
+            : 'page-container'
         }
       >
         {hasSidebar && user && (

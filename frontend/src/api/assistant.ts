@@ -1,4 +1,5 @@
-import { api } from './client';
+import { api, USE_GAS } from './client';
+import { call } from './gasClient';
 
 export interface AssistantMessage {
   role: 'user' | 'assistant';
@@ -18,6 +19,9 @@ export function askAssistant(
   history: AssistantMessage[],
   token: string,
 ): Promise<AssistantResponse> {
+  if (USE_GAS) {
+    return call<AssistantResponse>('assistant.chat', { message, history });
+  }
   return api<AssistantResponse>(
     '/assistant/chat',
     {
@@ -29,5 +33,8 @@ export function askAssistant(
 }
 
 export function getAssistantSuggestions(token: string): Promise<string[]> {
+  if (USE_GAS) {
+    return call<string[]>('assistant.suggestions').catch(() => []);
+  }
   return api<string[]>('/assistant/suggestions', {}, token);
 }

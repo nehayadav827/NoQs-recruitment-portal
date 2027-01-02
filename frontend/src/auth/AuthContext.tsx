@@ -8,7 +8,8 @@ import {
   type ReactNode,
 } from 'react';
 import * as authApi from '../api/auth';
-import { USE_MOCKS, registerTokenRefresher } from '../api/client';
+import { USE_GAS, USE_MOCKS, registerTokenRefresher } from '../api/client';
+import { getToken as getGasToken, setToken as setGasToken } from '../api/gasClient';
 import type { AuthUser, LoginRequest, RegisterRequest, Role, UpdateProfileRequest } from '../types/api';
 
 const AUTH_STORAGE_KEY = 'hireflow_auth';
@@ -66,13 +67,27 @@ async function resolveFullUser(accessToken: string, fallback: AuthUser): Promise
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const initial = useMemo(() => readStoredMockAuth(), []);
-  const [token, setToken] = useState<string | null>(initial?.accessToken ?? null);
-  const [user, setUser] = useState<AuthUser | null>(initial?.user ?? null);
+  const initialGasToken = useMemo(() => (USE_GAS ? getGasToken() : null), []);
+  const [token, setToken] = useState<string | null>(
+    USE_GAS ? initialGasToken : (initial?.accessToken ?? null),
+  );
+  const [user, setUser] = useState<AuthUser | null>(USE_GAS ? null : (initial?.user ?? null));
   const [isLoading, setIsLoading] = useState<boolean>(
-    USE_MOCKS ? Boolean(initial?.accessToken) : true,
+    USE_GAS ? Boolean(initialGasToken) : USE_MOCKS ? Boolean(initial?.accessToken) : true,
   );
 
   useEffect(() => {
+    if (USE_GAS) {
+      registerTokenRefresher(null);
+      const onUnauthorized = () => {
+        setGasToken(null);
+        setToken(null);
+        setUser(null);
+      };
+      window.addEventListener('hf-unauthorized', onUnauthorized);
+      return () => window.removeEventListener('hf-unauthorized', onUnauthorized);
+    }
+
     if (USE_MOCKS) {
       registerTokenRefresher(null);
       return;
@@ -97,6 +112,33 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     let active = true;
+
+    if (USE_GAS) {
+      const existingToken = getGasToken();
+      if (!existingToken) {
+        setIsLoading(false);
+        return;
+      }
+      authApi
+        .getMe(existingToken)
+        .then((freshUser) => {
+          if (!active) return;
+          setToken(existingToken);
+          setUser(freshUser);
+        })
+        .catch(() => {
+          if (!active) return;
+          setGasToken(null);
+          setToken(null);
+          setUser(null);
+        })
+        .finally(() => {
+          if (active) setIsLoading(false);
+        });
+      return () => {
+        active = false;
+      };
+    }
 
     if (USE_MOCKS) {
       if (!token) {
@@ -181,6 +223,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const logout = useCallback(async () => {
     if (token) {
       await authApi.logout(token).catch(() => undefined);
+    }
+    if (USE_GAS) {
+      setGasToken(null);
     }
     localStorage.removeItem(AUTH_STORAGE_KEY);
     setToken(null);
