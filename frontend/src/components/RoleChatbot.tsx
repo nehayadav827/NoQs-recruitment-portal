@@ -208,6 +208,18 @@ export default function RoleChatbot() {
   }, [messages, open, sending]);
 
   useEffect(() => {
+    const onOpenRequest = (event: Event) => {
+      setOpen(true);
+      const detail = (event as CustomEvent<{ prompt?: string }>).detail;
+      if (detail?.prompt && detail.prompt.trim()) {
+        setInput(detail.prompt.trim());
+      }
+    };
+    window.addEventListener('hf-open-chatbot', onOpenRequest);
+    return () => window.removeEventListener('hf-open-chatbot', onOpenRequest);
+  }, []);
+
+  useEffect(() => {
     const onMove = (e: MouseEvent) => {
       if (!dragRef.current) return;
       const dx = dragRef.current.startX - e.clientX;
@@ -284,7 +296,12 @@ export default function RoleChatbot() {
         },
       ]);
     } catch (err) {
-      setError(formatErrorMessage(err, 'Could not reach the assistant. Please try again.'));
+      const apiErr = err as { status?: number; code?: string } | null;
+      if (apiErr?.status === 404 || apiErr?.code === 'UNKNOWN_ACTION') {
+        setError('The AI assistant is not enabled on this backend yet.');
+      } else {
+        setError(formatErrorMessage(err, 'Could not reach the assistant. Please try again.'));
+      }
     } finally {
       setSending(false);
     }

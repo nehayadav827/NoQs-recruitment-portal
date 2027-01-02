@@ -28,6 +28,7 @@ export default function HrCandidateDetail() {
   const [actionMessage, setActionMessage] = useState('');
   const [actionError, setActionError] = useState('');
   const [confirmReject, setConfirmReject] = useState(false);
+  const [downloadingResume, setDownloadingResume] = useState(false);
 
   const appQuery = useQuery({
     queryKey: ['hr-application', id],
@@ -154,13 +155,16 @@ export default function HrCandidateDetail() {
                 <button
                   type="button"
                   className="btn btn--secondary btn--sm"
-                  onClick={() =>
-                    downloadResume(app.id, token!, app.resumeFileName ?? 'resume.pdf').catch((err) =>
-                      setActionError(formatErrorMessage(err)),
-                    )
-                  }
+                  disabled={downloadingResume}
+                  onClick={() => {
+                    setActionError('');
+                    setDownloadingResume(true);
+                    downloadResume(app.id, token!, app.resumeFileName ?? 'resume.pdf')
+                      .catch((err) => setActionError(formatErrorMessage(err)))
+                      .finally(() => setDownloadingResume(false));
+                  }}
                 >
-                  Download Resume
+                  {downloadingResume ? 'Downloading...' : 'Download Resume'}
                 </button>
                 {app.linkedinUrl && (
                   <a href={app.linkedinUrl} target="_blank" rel="noreferrer" className="btn btn--secondary btn--sm">
@@ -282,7 +286,21 @@ export default function HrCandidateDetail() {
 
             {analysisQuery.isLoading && <StateBox kind="loading" title="Loading AI analysis..." />}
             {analysisQuery.isError && (
-              <StateBox kind="empty" title="AI analysis not ready" description="Click Re-run AI to evaluate." />
+              <StateBox
+                kind="empty"
+                title={
+                  (analysisQuery.error as { status?: number; code?: string } | null)?.status === 404 ||
+                  (analysisQuery.error as { status?: number; code?: string } | null)?.code === 'UNKNOWN_ACTION'
+                    ? 'AI analysis unavailable'
+                    : 'AI analysis not ready'
+                }
+                description={
+                  (analysisQuery.error as { status?: number; code?: string } | null)?.status === 404 ||
+                  (analysisQuery.error as { status?: number; code?: string } | null)?.code === 'UNKNOWN_ACTION'
+                    ? 'This backend does not have resume screening enabled yet.'
+                    : 'Click Re-run AI to evaluate.'
+                }
+              />
             )}
 
             {analysis && (analysis.state === 'PENDING' || analysis.state === 'RUNNING') && (

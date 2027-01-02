@@ -1,6 +1,8 @@
 import { handleMockRequest } from '../mocks/mockApi';
+import { USE_GAS } from './gasClient';
 
-export const USE_MOCKS = import.meta.env.DEV && import.meta.env.VITE_USE_MOCKS !== 'false';
+export { USE_GAS };
+export const USE_MOCKS = !USE_GAS && import.meta.env.DEV && import.meta.env.VITE_USE_MOCKS !== 'false';
 
 type TokenRefresher = () => Promise<string | null>;
 

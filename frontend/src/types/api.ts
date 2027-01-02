@@ -136,6 +136,7 @@ export interface Application {
   version: number;
   createdAt: string;
   matchScore?: number;
+  internalNotes?: string;
   assignedInterviewer?: { id: string; name: string; roundNo: number };
 }
 
@@ -169,6 +170,7 @@ export interface Interviewer {
   designation: string;
   expertise: string[];
   status: InterviewerStatus;
+  inviteLink?: string;
 }
 
 export interface InviteInterviewerRequest {

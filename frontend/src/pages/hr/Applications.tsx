@@ -182,7 +182,7 @@ export default function HrApplications() {
                 <th>AI Score</th>
                 <th>Interviewer</th>
                 <th>Status</th>
-                <th></th>
+                <th>Actions</th>
               </tr>
             </thead>
             <tbody>
